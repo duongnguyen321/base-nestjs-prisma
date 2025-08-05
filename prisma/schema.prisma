@@ -1,0 +1,140 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model UserProfile {
+  id                 String           @id @default(auto()) @map("_id") @db.ObjectId
+  userId             String           @unique @db.ObjectId
+  user               User             @relation(fields: [userId], references: [id])
+  displayName        String?
+  bio                String?
+  avatar             String?
+  timezone           String?
+  language           String?          @default("en")
+  preferences        Json? // UI preferences, API settings, etc.
+  subscription       SubscriptionTier @default(FREE)
+  subscriptionExpiry DateTime?
+  apiUsage           Json? // Track API usage for rate limiting
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+}
+
+enum SubscriptionTier {
+  FREE
+  BASIC
+  PRO
+  ENTERPRISE
+}
+
+model User {
+  id           String        @id @default(auto()) @map("_id") @db.ObjectId
+  email        String        @unique()
+  password     String? // Password is optional because we can use OAuth
+  name         String?
+  avatar       String?       @default("https://picsum.photos/100")
+  refreshToken String?
+  role         RoleUser      @default(USER)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  accounts     Account[]
+  oldPasswords OldPassword[]
+  UserProfile  UserProfile?
+
+  files File[] @relation("UserFiles")
+}
+
+model OldPassword {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String   @db.ObjectId
+  user      User     @relation(fields: [userId], references: [id])
+  password  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+enum RoleUser {
+  USER
+  ADMIN
+}
+
+model BlackListAccessToken {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  token     String   @unique
+  expiredAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Account {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String   @db.ObjectId
+  user      User     @relation(fields: [userId], references: [id])
+  provider  Provider
+  email     String?
+  name      String?
+  avatar    String?  @default("https://picsum.photos/100")
+  sub       String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([provider, email])
+}
+
+enum Provider {
+  GOOGLE
+  EMAIL
+}
+
+model MailTracking {
+  id        String     @id @default(auto()) @map("_id") @db.ObjectId
+  recipient String // Email recipient
+  subject   String // Subject of the email
+  status    MailStatus @default(SENT) // Email status: SENT or READ
+  type      MailType // Type of email
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+enum MailType {
+  WELCOME
+  CONTACT
+  RESET_PASSWORD
+  VERIFY_EMAIL
+}
+
+enum MailStatus {
+  SENT
+  READ
+}
+
+// File Management Model
+model File {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  filename     String
+  originalName String
+  path         String
+  size         Int
+  mimeType     String
+  type         String // FileType enum as string
+  url          String?
+  uploadedBy   String   @db.ObjectId
+  user         User     @relation("UserFiles", fields: [uploadedBy], references: [id])
+  metadata     Json? // Store processing status, thumbnails, extracted text, etc.
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+enum FileType {
+  IMAGE
+  DOCUMENT
+  AUDIO
+  VIDEO
+  CODE
+  ARCHIVE
+  OTHER
+}
